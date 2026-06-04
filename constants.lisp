@@ -264,6 +264,7 @@
     ("text/calendar" "ics" "icz")
     ("text/comma-separated-values" "csv")
     ("text/css" "css")
+    ("text/event-stream")
     ("text/h323" "323")
     ("text/html" "html" "htm" "shtml")
     ("text/iuls" "uls")

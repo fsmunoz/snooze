@@ -394,3 +394,41 @@
               (signals reader-error
                 (snooze-safe-simple-read:safe-simple-read-from-string string)))
       (delete-package crazy-package))))
+
+;;; Tests for make-clack-app streaming support
+
+(defresource clack-stream-resource (verb ct))
+
+(defroute clack-stream-resource (:get :text/event-stream)
+  (lambda (responder)
+    (declare (ignore responder))
+    :streaming-ok))
+
+(defresource clack-immediate-resource (verb ct))
+
+(defroute clack-immediate-resource (:get :text/plain)
+  "immediate-ok")
+
+(defun make-test-clack-env (uri accept)
+  (list :request-uri uri
+        :request-method :get
+        :headers (let ((h (make-hash-table :test 'equal)))
+                   (setf (gethash "accept" h) accept)
+                   h)))
+
+(deftest clack-streaming-passthrough ()
+  "A route returning a function is passed through to Clack as a streaming responder."
+  (let* ((app (make-clack-app))
+         (result (funcall app (make-test-clack-env
+                               "/clack-stream-resource" "text/event-stream"))))
+    (is (functionp result))))
+
+(deftest clack-immediate-still-wrapped ()
+  "A route returning a non-function still produces the standard Clack response tuple."
+  (let* ((app (make-clack-app))
+         (result (funcall app (make-test-clack-env
+                               "/clack-immediate-resource" "text/plain"))))
+    (is (listp result))
+    (is (= 3 (length result)))
+    (is (= 200 (first result)))
+    (is (equal '("immediate-ok") (third result)))))

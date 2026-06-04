@@ -293,7 +293,14 @@ BINDINGS is an alist of (SYMBOL . VALUE) which is are also
 dynamically-bound around HANDLE-REQUEST. You can use it to pass values
 of special variables that affect Snooze, like *HOME-RESOURCE*,
 *RESOURCES-FUNCTION*, *RESOURCE-NAME-FUNCTION*, or
-*URI-CONTENT-TYPES-FUNCTION*."
+*URI-CONTENT-TYPES-FUNCTION*.
+
+Streaming responses: if a route returns a function, it is passed
+through to Clack as a streaming responder with *CLACK-REQUEST-ENV*
+and *BACKEND* re-established for the duration of the call.
+*CLACK-RESPONSE-HEADERS* and BINDINGS are not propagated: the
+responder is the raw Lack/Clack responder callback supporting both
+one-shot and streaming calling conventions."
   (lambda (env) (let ((*clack-request-env* env)
                       (*clack-response-headers* nil)
                       (*backend* :clack))
@@ -308,9 +315,14 @@ of special variables that affect Snooze, like *HOME-RESOURCE*,
                                                    :content-type (getf env :content-type))
                                      by #'cddr
                                      when v collect k and collect v))
-                      `(,status-code
-                        (:content-type ,payload-ct ,@*clack-response-headers*)
-                        (,payload)))))))
+                      (if (functionp payload)
+                          (lambda (responder)
+                            (let ((*clack-request-env* env)
+                                  (*backend* :clack))
+                              (funcall payload responder)))
+                          `(,status-code
+                            (:content-type ,payload-ct ,@*clack-response-headers*)
+                            (,payload))))))))
 
 (defmethod backend-payload ((backend (eql :clack)) (type snooze-types:text))
   (let* ((len (getf *clack-request-env* :content-length))
